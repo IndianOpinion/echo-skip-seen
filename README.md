@@ -44,9 +44,32 @@ The table is created on the first request on each site (front end, admin, cron o
 
 ### With Composer
 
+The package is not on Packagist yet (the listing is pending), so tell Composer where it lives first, then require it:
+
 ```sh
+composer config repositories.echo-skip-seen '{"type": "vcs", "url": "https://github.com/IndianOpinion/echo-skip-seen", "no-api": true}'
 composer require indianopinion/echo-skip-seen
 ```
+
+That leaves this in your `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "name": "echo-skip-seen",
+            "type": "vcs",
+            "url": "https://github.com/IndianOpinion/echo-skip-seen",
+            "no-api": true
+        }
+    ],
+    "require": {
+        "indianopinion/echo-skip-seen": "^0.1.0"
+    }
+}
+```
+
+`"no-api": true` makes Composer read the repository with git instead of the GitHub API. Without it, an anonymous install fails once the API's limit of 60 requests an hour is used up, which happens quickly on shared machines and CI runners. With it, no GitHub token is needed. The plugin has no runtime Composer dependencies, so no other entry is needed. When the Packagist listing is live, the plain `composer require indianopinion/echo-skip-seen` will work and the `repositories` entry can go.
 
 With `composer/installers` the package lands in `wp-content/plugins/echo-skip-seen` (its type is `wordpress-plugin`). If you load Composer's autoloader yourself, the plugin uses it and skips its own.
 

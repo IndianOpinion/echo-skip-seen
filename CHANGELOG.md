@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- README: the Composer install now works while the Packagist listing is
+  pending. It adds the GitHub repository as a `vcs` source with
+  `"no-api": true`, so no GitHub token is needed (#5).
+
 ## [0.1.0] - 2026-11-11
 
 ### Added
