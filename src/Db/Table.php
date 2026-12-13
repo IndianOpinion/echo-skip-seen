@@ -152,6 +152,16 @@ final class Table
     }
 
     /**
+     * Rows that deleteOlderThan() would remove with the same cutoff.
+     *
+     * @throws StoreException
+     */
+    public function countOlderThan(int $cutoff): int
+    {
+        return (int) $this->db->value('SELECT COUNT(*) FROM %i WHERE last_seen < %s', [$this->name(), self::toDate($cutoff)]);
+    }
+
+    /**
      * @throws StoreException
      */
     public function count(): int

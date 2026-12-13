@@ -270,11 +270,27 @@ final class Command
     /**
      * Deletes rows older than the retention period now.
      *
+     * ## OPTIONS
+     *
+     * [--dry-run]
+     * : Count the rows that would be deleted, with the same cutoff; delete nothing.
+     *
      * @param list<string>          $args
      * @param array<string, string|bool> $assoc
      */
     public function prune(array $args, array $assoc): void
     {
+        if ((bool) ($assoc['dry-run'] ?? false)) {
+            $count = $this->plugin->retention()->countExpired();
+            if ($count === null) {
+                WP_CLI::error('The expired rows could not be counted.');
+
+                return;
+            }
+            WP_CLI::success(sprintf('Dry run: %d expired row(s) would be deleted. Nothing was deleted.', $count));
+
+            return;
+        }
         $deleted = $this->plugin->retention()->prune();
         $this->plugin->counters()->flush();
         WP_CLI::success(sprintf('%d expired row(s) deleted.', $deleted));
@@ -292,6 +308,16 @@ final class Command
      */
     public function verifySchema(array $args, array $assoc): void
     {
+        // No options, so WP-CLI has no synopsis to check flags against.
+        $unknown = array_map(static fn (string $name): string => sprintf('unknown --%s parameter', $name), array_keys($assoc));
+        if ($args !== []) {
+            $unknown[] = 'Too many positional arguments: ' . implode(' ', $args);
+        }
+        if ($unknown !== []) {
+            WP_CLI::error("Parameter errors:\n " . implode("\n ", $unknown));
+
+            return;
+        }
         $missing = $this->plugin->schema()->install();
         if ($missing !== []) {
             WP_CLI::error('Schema check failed. Missing: ' . implode(', ', $missing));

@@ -29,6 +29,26 @@ final class Retention
     }
 
     /**
+     * The number of rows prune() would delete now, deleting nothing. Null
+     * when the count cannot be read. Retention 0 or a missing table: 0.
+     */
+    public function countExpired(): ?int
+    {
+        try {
+            $days = $this->settings->retentionDays();
+            if ($days === 0 || !$this->schema->isReady()) {
+                return 0;
+            }
+
+            return $this->table->countOlderThan($this->clock->now() - $days * 86400);
+        } catch (\Throwable $e) {
+            $this->failOpen->report('prune', $e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
      * Returns the number of rows deleted. Never throws.
      */
     public function prune(int $batch = self::BATCH, float $budget = self::BUDGET_SECONDS): int

@@ -179,9 +179,11 @@ wp skip-seen backfill [--batch=<n>] [--from-id=<id>] [--since=<date>] [--post-ty
 wp skip-seen check <url> [--format=table|json]
 wp skip-seen record <url> [--post-id=<id>]
 wp skip-seen stats [--format=table|json] [--reset]
-wp skip-seen prune
+wp skip-seen prune [--dry-run]
 wp skip-seen verify-schema
 ```
+
+`prune --dry-run` counts the rows older than the retention period, with the cutoff a real prune would use, and deletes nothing. Deleted rows are the plugin's memory: an item last seen before the cutoff can be imported again.
 
 Examples: [another importer](examples/custom-importer.php), [redirect unwrapping](examples/unwrap-redirects.php), [logging](examples/log-skips.php), [keys without WordPress](examples/keys-cli.php).
 
