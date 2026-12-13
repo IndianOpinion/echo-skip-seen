@@ -9,6 +9,7 @@ use IndianOpinion\EchoSkipSeen\Admin\SiteHealth;
 use IndianOpinion\EchoSkipSeen\Cli\Command;
 use IndianOpinion\EchoSkipSeen\Counters;
 use IndianOpinion\EchoSkipSeen\Tests\Support\PluginTestCase;
+use WpCliError;
 use WpDieException;
 use WpStubs;
 
@@ -134,6 +135,54 @@ final class CountersAdminTest extends PluginTestCase
         self::assertSame('Success: 1 new row(s) written.', end(WpStubs::$cliOutput));
         $command->prune([], []);
         self::assertSame('Success: 0 expired row(s) deleted.', end(WpStubs::$cliOutput));
+    }
+
+    public function testRecordCommandRefusesUrlsItWillNotKey(): void
+    {
+        // #13: a refused URL is an error (exit 1) with the reason, not "Success: 0 new rows".
+        $command = new Command($this->plugin);
+        foreach (['javascript:alert(1)', 'not-a-url', 'https://www.mysite.test/own-post', ''] as $url) {
+            try {
+                $command->record([$url], ['post-id' => '999999']);
+                self::fail('record accepted ' . $url);
+            } catch (WpCliError $e) {
+                self::assertStringStartsWith('Not recorded.', $e->getMessage(), $url);
+            }
+        }
+        self::assertSame([], $this->rows());
+    }
+
+    public function testRecordCommandTellsAlreadyRecordedApart(): void
+    {
+        $command = new Command($this->plugin);
+        $command->record(['https://example.com/again'], []);
+        self::assertSame('Success: 1 new row(s) written.', end(WpStubs::$cliOutput));
+        $command->record(['https://example.com/again'], []);
+        self::assertSame('Success: 0 new row(s) written: the URL was already recorded.', end(WpStubs::$cliOutput));
+    }
+
+    public function testRecordCommandFailsWhenTheWriteFails(): void
+    {
+        $this->wpdb()->failPattern = '/^INSERT/';
+        $this->expectException(WpCliError::class);
+        $this->expectExceptionMessage('Not recorded: the write failed');
+        (new Command($this->plugin))->record(['https://example.com/broken'], []);
+    }
+
+    public function testRecordCommandFailsWhenSwitchedOff(): void
+    {
+        $this->plugin->settings()->save(['enabled' => false]);
+        $this->expectException(WpCliError::class);
+        $this->expectExceptionMessage('switched off');
+        (new Command($this->plugin))->record(['https://example.com/off'], []);
+    }
+
+    public function testCheckCommandExitsNonZeroOnARefusedUrl(): void
+    {
+        // #13: check of a URL the plugin leaves alone exits 1 with the reason.
+        $this->expectException(WpCliError::class);
+        $this->expectExceptionMessage('Left alone');
+        (new Command($this->plugin))->check(['javascript:alert(1)'], []);
     }
 
     public function testSiteHealth(): void

@@ -145,6 +145,11 @@ function delete_transient(string $name): bool
 
 // Posts and meta.
 
+function post_type_exists(string $postType): bool
+{
+    return in_array($postType, WpStubs::$postTypes, true);
+}
+
 function get_post(mixed $post = null): ?WP_Post
 {
     if ($post instanceof WP_Post) {

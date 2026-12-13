@@ -213,6 +213,20 @@ final class BackfillTest extends PluginTestCase
         self::assertTrue(echo_skip_seen_is_seen('https://example.com/n2'));
     }
 
+    public function testUnregisteredPostTypeIsAnError(): void
+    {
+        // #13: an unknown --post-type is named, not scanned as zero posts.
+        WpStubs::addPostQuietly(['post_type' => 'post'], [self::META_KEY => 'https://example.com/p1']);
+        try {
+            $this->cli()->backfill([], ['post-type' => 'post,no_such_type', 'dry-run' => true]);
+            self::fail('backfill accepted an unregistered post type');
+        } catch (WpCliError $e) {
+            self::assertStringContainsString('no_such_type', $e->getMessage());
+            self::assertStringNotContainsString('post,', $e->getMessage());
+        }
+        self::assertSame([], $this->rows());
+    }
+
     public function testExitsNonZeroWhenTableCannotBeCreated(): void
     {
         update_option('echo_skip_seen_db_version', 0);
