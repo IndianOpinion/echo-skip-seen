@@ -60,6 +60,9 @@ final class WpStubs
 
     public static int $nextPostId = 1;
 
+    /** @var list<string> Registered post types, for post_type_exists(). */
+    public static array $postTypes = ['post', 'page', 'attachment', 'news'];
+
     public static int $objectCacheClears = 0;
 
     public static function reset(): void
@@ -84,6 +87,7 @@ final class WpStubs
         self::$cliCommands = [];
         self::$networkActive = [];
         self::$nextPostId = 1;
+        self::$postTypes = ['post', 'page', 'attachment', 'news'];
         self::$objectCacheClears = 0;
         $wpdb = new wpdb();
         $_POST = [];

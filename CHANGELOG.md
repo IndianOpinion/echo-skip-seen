@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `wp skip-seen record` reported `Success: 0 new row(s) written.` and
+  exit 0 for a URL it refused, and `check` exited 0 on one. Both now exit 1
+  with the reason. `record` also exits 1 when the plugin is switched off or
+  the write fails, and says when a URL was already recorded.
+  `backfill --post-type` exits 1 naming a post type that is not registered
+  instead of scanning nothing (#13).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that

@@ -183,6 +183,8 @@ wp skip-seen prune
 wp skip-seen verify-schema
 ```
 
+`record` and `check` exit 1 with the reason when the URL is one the plugin leaves alone (not http or https, a wrapper host, this site's own host), so an importer that checks exit codes knows the URL was not recorded. `record` also exits 1 when the plugin is switched off or the write fails. `backfill --post-type` exits 1 on a post type that is not registered.
+
 Examples: [another importer](examples/custom-importer.php), [redirect unwrapping](examples/unwrap-redirects.php), [logging](examples/log-skips.php), [keys without WordPress](examples/keys-cli.php).
 
 ## Limitations

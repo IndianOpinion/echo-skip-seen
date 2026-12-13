@@ -365,8 +365,9 @@ Extensibility:
     resuming, an optional post-date floor, post types, `--dry-run` (counts
     and reports, writes nothing), and a progress bar. It prints posts
     scanned, posts with a source URL, rows written, rows already present and
-    URLs rejected, then exits 0. It exits non-zero only when the table cannot
-    be created or verified.
+    URLs rejected, then exits 0. It exits non-zero when the table cannot
+    be created or verified, and when `--post-type` names a post type that is
+    not registered (#13).
 79. Admin button on the plugin page runs the same backfill in batches, one
     batch per AJAX request, with a nonce and a capability check, showing
     progress and the same totals. Closing the page stops it; pressing the
@@ -504,7 +505,11 @@ WP-CLI (`wp skip-seen ...`):
 - `backfill [--batch=<n>] [--from-id=<id>] [--since=<date>]
   [--post-type=<types>] [--include-expired] [--dry-run]`
 - `check <url>`: prints both keys, both hashes, and whether each is present.
-- `record <url> [--post-id=<id>]`
+  A URL the plugin leaves alone (not http or https, a wrapper host, this
+  site's own host, not keyable) exits non-zero with the reason (#13).
+- `record <url> [--post-id=<id>]`: exits non-zero with the reason when the
+  URL is refused, the plugin is switched off, or the write fails; a URL that
+  was already recorded succeeds with 0 new rows (#13).
 - `stats [--format=table|json]` and `stats --reset`
 - `prune`: runs retention now.
 - `verify-schema`: runs the check in 96 and repairs if it can; exit code

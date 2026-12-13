@@ -94,11 +94,26 @@ final class Command
 
         $postTypes = [];
         if (isset($assoc['post-type'])) {
+            $unknown = [];
             foreach (explode(',', (string) $assoc['post-type']) as $type) {
                 $type = sanitize_key($type);
-                if ($type !== '') {
-                    $postTypes[] = $type;
+                if ($type === '') {
+                    continue;
                 }
+                if (!post_type_exists($type)) {
+                    $unknown[] = $type;
+                }
+                $postTypes[] = $type;
+            }
+            if ($unknown !== []) {
+                WP_CLI::error('--post-type names a post type that is not registered: ' . implode(', ', $unknown));
+
+                return;
+            }
+            if ($postTypes === []) {
+                WP_CLI::error('--post-type holds no valid post type name.');
+
+                return;
             }
         }
 
@@ -173,7 +188,8 @@ final class Command
         $url = $args[0] ?? '';
         $report = (new UrlReport($this->plugin))->build($url);
         if ($report['keys'] === null) {
-            WP_CLI::log($report['note']);
+            // A URL the plugin refuses is never skipped and never recorded: say so with exit 1.
+            WP_CLI::error($report['note']);
 
             return;
         }
@@ -211,9 +227,34 @@ final class Command
     public function record(array $args, array $assoc): void
     {
         $url = $args[0] ?? '';
+        if (!$this->plugin->settings()->enabled()) {
+            WP_CLI::error('Not recorded: the plugin is switched off under Tools, Echo Skip Seen.');
+
+            return;
+        }
+
+        // Key the URL here, as record() would, so a refusal is an error and not "0 new rows".
+        $report = (new UrlReport($this->plugin))->build($url);
+        if ($report['keys'] === null) {
+            WP_CLI::error('Not recorded. ' . $report['note']);
+
+            return;
+        }
+
+        if (!$this->ensureSchema()) {
+            return;
+        }
+
         $rows = $this->plugin->recorder()->record($url, max(0, (int) ($assoc['post-id'] ?? 0)));
         $this->plugin->counters()->flush();
-        WP_CLI::success(sprintf('%d new row(s) written.', $rows));
+        if ($rows === 0 && !$this->isStored($url)) {
+            WP_CLI::error('Not recorded: the write failed. Run wp skip-seen verify-schema and check the debug log.');
+
+            return;
+        }
+        WP_CLI::success($rows === 0
+            ? '0 new row(s) written: the URL was already recorded.'
+            : sprintf('%d new row(s) written.', $rows));
     }
 
     /**
@@ -300,6 +341,21 @@ final class Command
         }
 
         WP_CLI::success('Schema ok: ' . $this->plugin->table()->name());
+    }
+
+    /**
+     * Whether a row for either key of the URL is in the table. Reads the
+     * table only, so no counter moves.
+     */
+    private function isStored(string $url): bool
+    {
+        try {
+            $keys = $this->plugin->recorder()->keysFor($url);
+
+            return $keys !== null && $this->plugin->table()->find($keys->hashes()) !== [];
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private function ensureSchema(): bool
