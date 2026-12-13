@@ -321,6 +321,12 @@ class wpdb
             return $count;
         }
 
+        if (preg_match("/^SELECT COUNT\(\*\) FROM `[^`]+` WHERE last_seen < '([^']*)'$/", $sql, $m)) {
+            $older = array_filter($table['rows'], static fn (array $row): bool => $row['last_seen'] < $m[1]);
+
+            return [['count' => count($older)]];
+        }
+
         if (str_starts_with($sql, 'SELECT COUNT(*) FROM')) {
             return [['count' => count($table['rows'])]];
         }

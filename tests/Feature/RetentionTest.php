@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndianOpinion\EchoSkipSeen\Tests\Feature;
 
+use IndianOpinion\EchoSkipSeen\Cli\Command;
 use IndianOpinion\EchoSkipSeen\Db\Table;
 use IndianOpinion\EchoSkipSeen\Keys\KeySet;
 use IndianOpinion\EchoSkipSeen\Plugin;
@@ -11,6 +12,7 @@ use IndianOpinion\EchoSkipSeen\Retention;
 use IndianOpinion\EchoSkipSeen\Tests\Support\PluginTestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use WpCliError;
 use WpStubs;
 
 /**
@@ -104,6 +106,57 @@ final class RetentionTest extends PluginTestCase
         do_action('init');
         self::assertSame(12345, wp_next_scheduled(Retention::HOOK));
         self::assertCount(1, WpStubs::$cron[1]);
+    }
+
+    public function testPruneDryRunCountsAndDeletesNothing(): void
+    {
+        // #14: --dry-run counts with the cutoff prune() uses and deletes nothing.
+        $this->plugin->settings()->save(['retention_days' => 30]);
+        $this->addRow(md5('old-a'), 200, 200);
+        $this->addRow(md5('old-b'), 100, 100);
+        $this->addRow(md5('fresh'), 1, 1);
+
+        $command = new Command($this->plugin);
+        $command->prune([], ['dry-run' => true]);
+        self::assertSame('Success: Dry run: 2 expired row(s) would be deleted. Nothing was deleted.', end(WpStubs::$cliOutput));
+        self::assertCount(3, $this->rows());
+        $deletes = array_filter($this->wpdb()->log, static fn (string $q): bool => str_starts_with($q, 'DELETE'));
+        self::assertSame([], $deletes);
+
+        $command->prune([], []);
+        self::assertSame('Success: 2 expired row(s) deleted.', end(WpStubs::$cliOutput));
+        self::assertCount(1, $this->rows());
+    }
+
+    public function testPruneDryRunWithRetentionZeroCountsNothing(): void
+    {
+        $this->plugin->settings()->save(['retention_days' => 0]);
+        $this->addRow(md5('ancient'), 4000, 4000);
+        (new Command($this->plugin))->prune([], ['dry-run' => true]);
+        self::assertSame('Success: Dry run: 0 expired row(s) would be deleted. Nothing was deleted.', end(WpStubs::$cliOutput));
+        self::assertCount(1, $this->rows());
+    }
+
+    public function testPruneDocumentsItsOptionsSoWpCliRejectsUnknownFlags(): void
+    {
+        // #14: with a synopsis, WP-CLI itself refuses --bogus and extra arguments.
+        $doc = (string) (new \ReflectionMethod(Command::class, 'prune'))->getDocComment();
+        self::assertStringContainsString('## OPTIONS', $doc);
+        self::assertStringContainsString('[--dry-run]', $doc);
+    }
+
+    public function testVerifySchemaRefusesUnknownFlagsAndArguments(): void
+    {
+        // Same family as #14: verify-schema has no options, so WP-CLI has no synopsis to check against.
+        $command = new Command($this->plugin);
+        foreach ([[[], ['bogus' => '1']], [['extra-arg'], []]] as [$args, $assoc]) {
+            try {
+                $command->verifySchema($args, $assoc);
+                self::fail('verify-schema accepted ' . json_encode([$args, $assoc]));
+            } catch (WpCliError $e) {
+                self::assertStringStartsWith('Parameter errors:', $e->getMessage());
+            }
+        }
     }
 
     public function testCronHookRunsPrune(): void

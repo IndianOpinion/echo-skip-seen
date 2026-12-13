@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `wp skip-seen prune --dry-run` deleted expired rows for real, because
+  `prune` had no synopsis and WP-CLI ignored the flag. `prune` now documents
+  `[--dry-run]`, which counts the rows a prune would delete with the same
+  cutoff and deletes nothing, and WP-CLI rejects unknown flags and extra
+  arguments. `verify-schema`, which takes no options, now refuses them too
+  (#14).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
